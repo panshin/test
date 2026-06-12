@@ -2,7 +2,9 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"fmt"
+	"io"
 	"os"
 )
 
@@ -19,14 +21,31 @@ func main() {
 	}
 	defer file.Close()
 
-	scanner := bufio.NewScanner(file)
+	reader := bufio.NewReader(file)
+	buf := make([]byte, 32*1024)
+	newline := []byte{'\n'}
 	count := 0
-	for scanner.Scan() {
-		count++
+	sawBytes := false
+	var lastByte byte
+
+	for {
+		n, err := reader.Read(buf)
+		if n > 0 {
+			chunk := buf[:n]
+			count += bytes.Count(chunk, newline)
+			sawBytes = true
+			lastByte = chunk[n-1]
+		}
+		if err != nil {
+			if err == io.EOF {
+				break
+			}
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
 	}
-	if err := scanner.Err(); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+	if sawBytes && lastByte != '\n' {
+		count++
 	}
 
 	fmt.Println(count)
